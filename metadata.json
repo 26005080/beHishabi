@@ -1,0 +1,6 @@
+{
+  "name": "beHisabi",
+  "description": "বাংলা দৈনিক আয়-ব্যয় হিসাব রাখার অফলাইন-ফার্স্ট অ্যান্ড্রয়েড অ্যাপ (BDT ৳)।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

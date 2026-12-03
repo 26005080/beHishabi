@@ -1,0 +1,173 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user sync profile metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document path."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "User Gmail address from Google Sign-In."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name from Google Sign-In."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated (FieldValue.serverTimestamp())."
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest successful cloud sync (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudTransaction": {
+      "title": "CloudTransaction",
+      "description": "Exact paisa and epochDay transaction record synced with the user's Google account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this transaction."
+        },
+        "dateEpochDay": {
+          "type": "integer",
+          "description": "Proleptic Gregorian epochDay matching LocalDate.toEpochDay()."
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "INCOME",
+            "EXPENSE"
+          ],
+          "description": "Transaction type."
+        },
+        "category": {
+          "type": "string",
+          "description": "Exact category name from CategoryCatalog."
+        },
+        "description": {
+          "type": "string",
+          "description": "Transaction note/description."
+        },
+        "amountPaisa": {
+          "type": "integer",
+          "description": "Positive monetary amount in paisa (BDT * 100)."
+        },
+        "account": {
+          "type": "string",
+          "description": "Account name (default Cash)."
+        },
+        "clientCreatedAt": {
+          "type": "integer",
+          "description": "Client creation epoch millis."
+        },
+        "clientUpdatedAt": {
+          "type": "integer",
+          "description": "Client last-update epoch millis used for deterministic conflict resolution."
+        },
+        "deleted": {
+          "type": "boolean",
+          "description": "Soft-delete tombstone flag for cross-device sync."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "dateEpochDay",
+        "type",
+        "category",
+        "description",
+        "amountPaisa",
+        "account",
+        "clientCreatedAt",
+        "clientUpdatedAt",
+        "deleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudBackupMetadata": {
+      "title": "CloudBackupMetadata",
+      "description": "Manual Gmail backup snapshot metadata for one-tap restore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "txCount": { "type": "integer" },
+        "categoryCount": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "categoriesJson": { "type": "string" },
+        "clientSyncedAt": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "txCount", "categoryCount", "chunkCount", "categoriesJson", "clientSyncedAt", "createdAt", "updatedAt"]
+    },
+    "CloudBackupChunk": {
+      "title": "CloudBackupChunk",
+      "description": "Chunked JSON transaction payload for manual Gmail restore.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "chunkIndex": { "type": "integer" },
+        "payloadJson": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "chunkIndex", "payloadJson", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Owner-only user profile and sync metadata."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": {
+        "$ref": "#/entities/CloudTransaction"
+      },
+      "description": "Owner-only subcollection of synced daily income and expense transactions."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBackupMetadata"
+      },
+      "description": "Owner-only manual Gmail backup metadata."
+    },
+    "/users/{userId}/backups/{backupId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBackupChunk"
+      },
+      "description": "Owner-only manual Gmail backup chunks."
+    }
+  }
+}

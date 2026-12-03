@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 320)) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time &&
+             (!('lastSyncedAt' in data) || (data.lastSyncedAt is timestamp && data.lastSyncedAt <= request.time));
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.userId == request.auth.uid &&
+             data.userId == userId &&
+             data.dateEpochDay is int &&
+             data.dateEpochDay >= -36524 &&
+             data.dateEpochDay <= 100000 &&
+             data.type is string &&
+             data.type.size() >= 1 &&
+             data.type.size() <= 20 &&
+             data.type in ['INCOME', 'EXPENSE'] &&
+             data.category is string &&
+             data.category.size() >= 1 &&
+             data.category.size() <= 100 &&
+             data.description is string &&
+             data.description.size() <= 2000 &&
+             data.amountPaisa is int &&
+             data.amountPaisa > 0 &&
+             data.amountPaisa <= 1000000000000 &&
+             data.account is string &&
+             data.account.size() >= 1 &&
+             data.account.size() <= 80 &&
+             data.clientCreatedAt is int &&
+             data.clientCreatedAt >= 0 &&
+             data.clientUpdatedAt is int &&
+             data.clientUpdatedAt >= 0 &&
+             data.deleted is bool &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'displayName', 'createdAt', 'updatedAt', 'lastSyncedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt', 'lastSyncedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /transactions/{txId} {
+        allow get: if isOwner(userId) && isValidId(txId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         incoming().keys().hasAll([
+                           'userId', 'dateEpochDay', 'type', 'category', 'description',
+                           'amountPaisa', 'account', 'clientCreatedAt', 'clientUpdatedAt',
+                           'deleted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'dateEpochDay', 'type', 'category', 'description',
+                           'amountPaisa', 'account', 'clientCreatedAt', 'clientUpdatedAt',
+                           'deleted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidTransaction(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(txId) &&
+                         isValidTransaction(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().clientCreatedAt == existing().clientCreatedAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'dateEpochDay', 'type', 'category', 'description',
+                           'amountPaisa', 'account', 'clientUpdatedAt', 'deleted', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(txId);
+      }
+
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+
+        allow create, update: if isOwner(userId) &&
+                                 isValidId(backupId) &&
+                                 incoming().keys().hasAll([
+                                   'userId', 'txCount', 'categoryCount', 'chunkCount',
+                                   'categoriesJson', 'clientSyncedAt', 'createdAt', 'updatedAt'
+                                 ]) &&
+                                 incoming().keys().hasOnly([
+                                   'userId', 'txCount', 'categoryCount', 'chunkCount',
+                                   'categoriesJson', 'clientSyncedAt', 'createdAt', 'updatedAt'
+                                 ]) &&
+                                 incoming().userId == userId &&
+                                 incoming().txCount is int && incoming().txCount >= 0 &&
+                                 incoming().categoryCount is int && incoming().categoryCount >= 0 &&
+                                 incoming().chunkCount is int && incoming().chunkCount >= 0 && incoming().chunkCount <= 100 &&
+                                 incoming().categoriesJson is string && incoming().categoriesJson.size() <= 100000 &&
+                                 incoming().clientSyncedAt is int && incoming().clientSyncedAt >= 0 &&
+                                 incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                                 incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow delete: if isOwner(userId) && isValidId(backupId);
+
+        match /chunks/{chunkId} {
+          allow get: if isOwner(userId) && isValidId(backupId) && isValidId(chunkId);
+          allow list: if isOwner(userId) && isValidId(backupId);
+
+          allow create, update: if isOwner(userId) &&
+                                   isValidId(backupId) &&
+                                   isValidId(chunkId) &&
+                                   incoming().keys().hasAll([
+                                     'userId', 'chunkIndex', 'payloadJson', 'updatedAt'
+                                   ]) &&
+                                   incoming().keys().hasOnly([
+                                     'userId', 'chunkIndex', 'payloadJson', 'updatedAt'
+                                   ]) &&
+                                   incoming().userId == userId &&
+                                   incoming().chunkIndex is int && incoming().chunkIndex >= 0 &&
+                                   incoming().payloadJson is string && incoming().payloadJson.size() <= 900000 &&
+                                   incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+          allow delete: if isOwner(userId) && isValidId(backupId) && isValidId(chunkId);
+        }
+      }
+    }
+  }
+}

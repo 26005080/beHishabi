@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">beHisabi</string>
+    <string name="nav_home">হোম</string>
+    <string name="nav_transactions">লেনদেন</string>
+    <string name="nav_reports">রিপোর্ট</string>
+    <string name="nav_categories">ক্যাটাগরি</string>
+    <string name="nav_settings">সেটিংস</string>
+    <string name="cd_add_transaction">নতুন আয় বা ব্যয় যোগ করুন</string>
+    <string name="cd_previous_month">আগের মাস</string>
+    <string name="cd_next_month">পরের মাস</string>
+    <string name="cd_back">পেছনে যান</string>
+    <string name="cd_edit_transaction">লেনদেন সম্পাদনা করুন</string>
+    <string name="cd_delete_transaction">লেনদেন মুছে ফেলুন</string>
+    <string name="cd_clear_search">সার্চ মুছুন</string>
+    <string name="cd_select_date">তারিখ নির্বাচন করুন</string>
+</resources>
